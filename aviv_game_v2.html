@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>חידון חושני עם אביב — גרסה להורדה</title>
+<style>
+  :root {
+    --bg1: #10021a;
+    --accent: #ff33cc;
+    --accent2: #ff99ee;
+    --card: rgba(255,255,255,0.03);
+  }
+  html,body { height:100%; margin:0; font-family: Arial, Helvetica, sans-serif; direction: rtl; background: linear-gradient(180deg,var(--bg1) 0%, #130018 100%); }
+  .wrap { min-height:100%; display:flex; align-items:center; justify-content:center; padding:20px; box-sizing:border-box; }
+  .app {
+    width:900px; max-width:95%; border-radius:18px; overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,0.6);
+    display:grid; grid-template-columns: 380px 1fr;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+  }
+
+  /* left panel = visual */
+  .visual {
+    position:relative; min-height:480px; background-size:cover; background-position:center; display:flex; align-items:flex-end; padding:18px;
+  }
+  .visual .overlay {
+    width:100%; padding:18px; background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.65) 60%); color:#fff;
+  }
+  .title { font-size:22px; color:var(--accent); margin-bottom:6px; font-weight:bold; }
+  .subtitle { color:var(--accent2); font-size:14px; margin-bottom:8px; }
+
+  /* right panel = controls */
+  .controls { padding:28px; display:flex; flex-direction:column; gap:12px; }
+  #message { font-size:20px; min-height:84px; color:#fff; text-align:center; display:flex; align-items:center; justify-content:center; }
+  .options { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  button.opt {
+    background: linear-gradient(90deg,var(--accent), #e84dbf);
+    border:none; color:white; padding:12px 18px; border-radius:12px; font-size:17px; min-width:260px;
+    cursor:pointer; box-shadow: 0 8px 18px rgba(255,51,204,0.15); transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button.opt:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(255,51,204,0.18); }
+  .hud { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .score { color:var(--accent2); font-weight:bold; }
+  .small { font-size:13px; color:#f0cfe6; }
+
+  .controls .actions { display:flex; gap:12px; align-items:center; justify-content:center; margin-top:8px; }
+  .btn-primary { background: #ff66dd; color:#fff; border:none; padding:10px 18px; border-radius:12px; font-weight:bold; cursor:pointer; }
+  .btn-ghost { background: transparent; border:1px solid rgba(255,255,255,0.06); color:#fff; padding:8px 12px; border-radius:10px; cursor:pointer; }
+
+  footer { grid-column: 1 / -1; text-align:center; padding:12px; font-size:13px; color:#f3d6f0; background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0)); }
+  .hidden { display:none !important; }
+
+  /* responsive */
+  @media (max-width:820px) {
+    .app { grid-template-columns: 1fr; }
+    .visual { order:2; min-height:360px; }
+  }
+
+  .pulse {
+    animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse {
+    0% { transform:scale(1); box-shadow:0 8px 30px rgba(255,51,204,0.12); }
+    50% { transform:scale(1.02); box-shadow:0 18px 60px rgba(255,51,204,0.18); }
+    100% { transform:scale(1); box-shadow:0 8px 30px rgba(255,51,204,0.12); }
+  }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="app" role="application" aria-label="חידון חושני עם אביב">
+    <div class="visual" id="visual" style="background-image: url('https://cdn.pixabay.com/photo/2016/03/27/21/36/woman-1281671_1280.jpg');">
+      <div class="overlay">
+        <div class="title">המשחק של אביב</div>
+        <div class="subtitle" id="subtitle">לחץ על "התחל" וגלה איזו הפתעה מחכה לך...</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="hud">
+        <div class="small">ברוכים הבאים, אוראל גבר שלי</div>
+        <div class="score" id="score">נקודות: 0</div>
+      </div>
+
+      <div id="message">הכפתור "התחל" ישמיע את המוזיקה, יציג תמונה, ואני אקרא לך את השאלה בקול נשי טבעי.</div>
+
+      <div class="options" id="options" aria-live="polite"></div>
+
+      <div class="actions">
+        <button class="btn-primary" id="startBtn">התחל משחק (פליי)</button>
+        <button class="btn-ghost" id="muteBtn">כבה/הפעל מוזיקה</button>
+      </div>
+
+      <div class="small">הערה: יש ללחוץ אקראית כדי לאפשר השמעת קול במובייל.</div>
+    </div>
+
+    <footer id="footer-text">10 שאלות — כל שאלה עם רקע מותאם, קול נשי, וסאונד תגמול חושני.</footer>
+  </div>
+</div>
+
+<script>
+/* ======= QUESTIONS & ASSETS ======= */
+/* Images chosen from Pixabay (royalty-free). You can replace URLs with your own images (must be accessible). */
+/* Music & fx from Pixabay free audio. */
+const stages = [
+  {
+    message: "אני זוכרת איך ניתנת לידר מורה פרטית במשך שלוש שנים. מה היא לימדה אותך?",
+    image: "https://cdn.pixabay.com/photo/2016/03/27/21/36/woman-1281671_1280.jpg",
+    options: [
+      { text: "להיות סבלני ובעל התמדה", correct: true },
+      { text: "לרקוד סלסה מקצועית", correct: false }
+    ]
+  },
+  {
+    message: "ג'ייד תמיד התעניינה במה שמדליק אותך. מה לדעתך הכי מדליק אותך כשהיא משחקת איתך?",
+    image: "https://cdn.pixabay.com/photo/2017/08/06/19/56/girl-2591598_1280.jpg",
+    options: [
+      { text: "שיחת נשימה קרובה ושקטה", correct: true },
+      { text: "דיבור על חדשות יומיומיות", correct: false }
+    ]
+  },
+  {
+    message: "כשאתה ואיזו דמות מצטלמים לרקע חם, מה היית בוחר שנעשה ראשון?",
+    image: "https://cdn.pixabay.com/photo/2016/11/29/05/09/woman-1867093_1280.jpg",
+    options: [
+      { text: "להקשיב זה לזה ולקרב מרחק", correct: true },
+      { text: "להתחיל בשיחה על רתומות מכוניות", correct: false }
+    ]
+  },
+  {
+    message: "כשהיינו באותו חדר, מה הצעד הראשון שהיית עושה כדי לקרב אותי אלייך?",
+    image: "https://cdn.pixabay.com/photo/2015/07/09/22/18/model-838726_1280.jpg",
+    options: [
+      { text: "לחבק בעדינות וללחש לך משהו קטן", correct: true },
+      { text: "להגיד בדיחה על מזג אוויר", correct: false }
+    ]
+  },
+  {
+    message: "אם הייתי מציעה לך לבחור — להיכנס למיטה או לאמבטיה, מה היית בוחר בהתחשב בנו?",
+    image: "https://cdn.pixabay.com/photo/2017/08/06/19/54/woman-2591589_1280.jpg",
+    options: [
+      { text: "מיטה - יותר אינטימי וחם", correct: true },
+      { text: "אמבטיה - רק מים ותיקתוק", correct: false }
+    ]
+  },
+  {
+    message: "מה לדעתך היא הדרך הכי טובה לסיים ערב חושני שלנו?",
+    image: "https://cdn.pixabay.com/photo/2016/11/22/19/05/beauty-1854076_1280.jpg",
+    options: [
+      { text: "לחבק ולהישאר קרובים עד השחר", correct: true },
+      { text: "לצאת ולהתעסק בפגישות אחרות", correct: false }
+    ]
+  },
+  {
+    message: "איזו תכונה שלי גורמת לך לרצות להתקרב אליי מיד?",
+    image: "https://cdn.pixabay.com/photo/2016/03/27/21/52/woman-1281751_1280.jpg",
+    options: [
+      { text: "המבט השובב והשיחה המשולבת", correct: true },
+      { text: "היכולת שלי לתקן מחשבים", correct: false }
+    ]
+  },
+  {
+    message: "אם הייתי מפנקת אותך בערב שקט, מה היית מעדיף שאעשה קודם?",
+    image: "https://cdn.pixabay.com/photo/2017/08/06/19/55/girl-2591594_1280.jpg",
+    options: [
+      { text: "לטפל ברכות ולשוחח במבט", correct: true },
+      { text: "להדליק טלוויזיה ולצפות בתוכנית ספורט", correct: false }
+    ]
+  },
+  {
+    message: "מה היה הטוויסט שהכי הפתיע אותך כשהיינו יחד בפעם הקודמת?",
+    image: "https://cdn.pixabay.com/photo/2017/01/06/19/15/woman-1951199_1280.jpg",
+    options: [
+      { text: "הפתעה שקטה ומיוחדת שגרמה לחיבור עמוק", correct: true },
+      { text: "מתנה טכנית עם חריצי USB", correct: false }
+    ]
+  },
+  {
+    message: "השאלה האחרונה: אחרי שהצלחת בחידון — מה המטרה האמיתית שלך עכשיו?",
+    image: "https://cdn.pixabay.com/photo/2016/11/21/15/44/beautiful-1848947_1280.jpg",
+    options: [
+      { text: "להרגיש קרוב יותר ולהתענג על הרגע", correct: true },
+      { text: "לחזור לשגרה ולמחוק את הזיכרונות", correct: false }
+    ]
+  }
+];
+
+const bgMusicUrl = "https://cdn.pixabay.com/download/audio/2021/09/14/audio_6f3b1f0f43.mp3?filename=sensual-ambient-12657.mp3";
+const fxSuccessUrl = "https://cdn.pixabay.com/download/audio/2021/08/04/audio_9b9c7e2a17.mp3?filename=soft-chime-14583.mp3";
+
+/* ======= GAME STATE ======= */
+let current = -1;
+let score = 0;
+const visual = document.getElementById('visual');
+const message = document.getElementById('message');
+const optionsEl = document.getElementById('options');
+const startBtn = document.getElementById('startBtn');
+const muteBtn = document.getElementById('muteBtn');
+const scoreEl = document.getElementById('score');
+const subtitle = document.getElementById('subtitle');
+
+let music = new Audio(bgMusicUrl);
+music.loop = true; music.volume = 0.25;
+let fxSuccess = new Audio(fxSuccessUrl); fxSuccess.volume = 0.8;
+
+let voicesReady = false;
+let voicesList = [];
+function loadVoices() {
+  voicesList = window.speechSynthesis.getVoices();
+  if (voicesList.length > 0) voicesReady = true;
+}
+window.speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+/* pick a "female-like" voice if available (heuristics) */
+function pickVoice() {
+  if (!voicesReady) return null;
+  // prefer Hebrew voices
+  let v = voicesList.find(v=> v.lang && v.lang.toLowerCase().startsWith('he'));
+  if (!v) {
+    // try female-keywords in the name
+    v = voicesList.find(v=> /female|woman|zira|samantha|amelia|alva|zira/i.test(v.name));
+  }
+  if (!v) v = voicesList[0];
+  return v;
+}
+
+function ttsSpeak(text, whenDone) {
+  if (!('speechSynthesis' in window)) { if (whenDone) setTimeout(whenDone, 600); return; }
+  const ut = new SpeechSynthesisUtterance(text);
+  ut.lang = 'he-IL';
+  const voice = pickVoice();
+  if (voice) ut.voice = voice;
+  ut.pitch = 1.15;
+  ut.rate = 0.95;
+  // try to make it less robotic by slight pauses and punctuation
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(ut);
+  if (whenDone) {
+    ut.onend = whenDone;
+    // Fallback timeout
+    setTimeout(()=>{ if(!ut.onendCalled) whenDone(); }, 3000);
+  }
+}
+
+/* Prevent autoplay policies: user must click start */
+startBtn.addEventListener('click', ()=> {
+  if (current === -1) {
+    // first time: start music and go to first stage
+    music.play().catch(()=>{ /* some browsers need user gesture; already from click */ });
+    current = 0;
+    score = 0;
+    scoreEl.textContent = `נקודות: ${score}`;
+    showStage();
+    startBtn.textContent = "עצור/שחק שוב";
+  } else {
+    // restart
+    window.speechSynthesis.cancel();
+    current = 0; score = 0;
+    scoreEl.textContent = `נקודות: ${score}`;
+    showStage();
+  }
+});
+
+/* mute button */
+muteBtn.addEventListener('click', ()=> {
+  if (music.paused) {
+    music.play(); muteBtn.textContent = 'כבה/הפעל מוזיקה';
+  } else {
+    music.pause(); muteBtn.textContent = 'הפעל מוזיקה';
+  }
+});
+
+/* show current stage */
+function showStage() {
+  const s = stages[current];
+  // change background image smoothly
+  visual.style.transition = "background-image 0.6s ease";
+  visual.style.backgroundImage = `url('${s.image}')`;
+  subtitle.textContent = `שלב ${current+1} מתוך ${stages.length}`;
+  // message and options
+  message.textContent = s.message;
+  optionsEl.innerHTML = '';
+  // voice reads the question first, then options
+  ttsSpeak(s.message + " . יש לך שתי אפשרויות.", ()=> {
+    // after voice ends, speak options
+    let speakOpts = s.options.map((o,i)=> `אפשרות ${i+1}: ${o.text}`).join(' . ');
+    ttsSpeak(speakOpts);
+  });
+
+  s.options.forEach((opt, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.textContent = opt.text;
+    btn.onclick = ()=> onChoose(opt, btn);
+    optionsEl.appendChild(btn);
+  });
+}
+
+/* handle choice */
+function onChoose(option, btn) {
+  // disable options temporarily
+  Array.from(optionsEl.children).forEach(b=> b.disabled = true);
+  // correct?
+  if (option.correct) {
+    score += 10;
+    scoreEl.textContent = `נקודות: ${score}`;
+    // play sensual success fx and voice
+    fxSuccess.currentTime = 0; fxSuccess.play().catch(()=>{});
+    const praise = "נכון מאוד... כל הכבוד, זה מדויק ומושלם.";
+    message.textContent = praise;
+    ttsSpeak(praise, ()=> proceedNext());
+    // small visual pulse
+    btn.classList.add('pulse');
+    setTimeout(()=> btn.classList.remove('pulse'), 1200);
+  } else {
+    const fail = "לא בדיוק... אבל זה בסדר, ניסית וזה מענג אותי.";
+    message.textContent = fail;
+    ttsSpeak(fail, ()=> proceedNext());
+    // subtle dim the wrong button
+    btn.style.opacity = "0.6";
+  }
+}
+
+function proceedNext() {
+  current++;
+  if (current >= stages.length) {
+    endGame();
+  } else {
+    // small delay then show next
+    setTimeout(()=> showStage(), 700);
+  }
+}
+
+/* end game summary */
+function endGame() {
+  optionsEl.innerHTML = '';
+  visual.style.backgroundImage = "url('https://cdn.pixabay.com/photo/2016/11/22/19/05/beauty-1854076_1280.jpg')";
+  let endMsg = "";
+  if (score >= 80) {
+    endMsg = "ניצחת את כולם — הלב שלך קיבל אותי. רוצה סשן פרטי עכשיו?";
+  } else if (score >= 40) {
+    endMsg = "עבודה יפה — היית קרוב. רוצה לנסות שוב ולזכות בבונוס מלא?";
+  } else {
+    endMsg = "זה היה מרגש, ויש מקום להעמיק... האם ננסה שוב?";
+  }
+  message.textContent = endMsg;
+  ttsSpeak(endMsg);
+  startBtn.textContent = "שחק שוב";
+  current = stages.length; // mark finished
+}
+
+/* preload audio to reduce latency */
+music.load();
+fxSuccess.load();
+
+/* Accessibility: allow keyboard selection 1/2 */
+document.addEventListener('keydown', (e)=>{
+  if (current < 0 || current >= stages.length) return;
+  if (e.key === '1' || e.key === 'ArrowLeft') {
+    const btn = optionsEl.children[0];
+    if (btn) btn.click();
+  }
+  if (e.key === '2' || e.key === 'ArrowRight') {
+    const btn = optionsEl.children[1];
+    if (btn) btn.click();
+  }
+});
+</script>
+</body>
+</html>
